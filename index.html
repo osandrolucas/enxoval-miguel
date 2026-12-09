@@ -12,27 +12,43 @@
 </head>
 <body class="text-slate-800 antialiased">
 
-  <!-- TELA DE LOGIN -->
+  <!-- TELA DE LOGIN / CADASTRO -->
   <div id="login-screen" class="min-h-screen flex items-center justify-center p-4">
     <div class="bg-white p-8 rounded-2xl shadow-sm border border-slate-200 w-full max-w-sm">
-      <div class="mb-6">
+      <div class="mb-5">
         <span class="text-xs font-semibold uppercase tracking-wider text-emerald-600 bg-emerald-50 px-2.5 py-1 rounded-full">Acesso Restrito</span>
         <h1 class="text-2xl font-bold text-slate-900 mt-3">Enxoval Miguel</h1>
         <p class="text-sm text-slate-500 mt-1">DPP: 01/05/2027 • Planejamento compartilhado</p>
       </div>
-      <form id="login-form" class="space-y-4">
+
+      <!-- Alternar entre Entrar e Primeiro Acesso -->
+      <div class="grid grid-cols-2 gap-1 bg-slate-100 p-1 rounded-lg mb-5 text-xs font-medium">
+        <button type="button" id="mode-login-btn" onclick="setAuthMode('login')"
+          class="py-2 rounded-md bg-white text-slate-900 shadow-sm transition">
+          Entrar
+        </button>
+        <button type="button" id="mode-signup-btn" onclick="setAuthMode('signup')"
+          class="py-2 rounded-md text-slate-500 hover:text-slate-800 transition">
+          Primeiro Acesso
+        </button>
+      </div>
+
+      <form id="auth-form" class="space-y-4">
         <div>
           <label class="block text-xs font-medium text-slate-700 mb-1">Usuário</label>
-          <input type="text" id="login-user" placeholder="osandrolucas" required
+          <input type="text" id="auth-user" placeholder="osandrolucas ou sandielycamargo" required
             class="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-slate-900 text-sm" />
         </div>
         <div>
           <label class="block text-xs font-medium text-slate-700 mb-1">Senha</label>
-          <input type="password" id="login-pass" placeholder="••••••••" required
+          <input type="password" id="auth-pass" placeholder="Mínimo 6 caracteres" minlength="6" required
             class="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-slate-900 text-sm" />
         </div>
-        <p id="login-error" class="text-xs text-red-600 hidden"></p>
-        <button type="submit" id="login-btn"
+        <p id="signup-hint" class="text-[11px] text-slate-500 hidden">
+          Cadastro liberado exclusivamente para os administradores iniciais (<strong>osandrolucas</strong> e <strong>sandielycamargo</strong>).
+        </p>
+        <p id="auth-error" class="text-xs text-red-600 hidden"></p>
+        <button type="submit" id="auth-submit-btn"
           class="w-full bg-slate-900 hover:bg-slate-800 text-white font-medium py-2.5 rounded-lg text-sm transition">
           Entrar
         </button>
@@ -153,16 +169,14 @@
     import { getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut, createUserWithEmailAndPassword } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
     import { getFirestore, collection, doc, setDoc, getDoc, updateDoc, deleteDoc, onSnapshot, writeBatch } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
-    // =========================================================================
-    // 1. COLE AQUI AS CREDENCIAIS DO SEU PROJETO FIREBASE
-    // =========================================================================
     const firebaseConfig = {
-      apiKey: "SUA_API_KEY",
-      authDomain: "SEU_PROJETO.firebaseapp.com",
-      projectId: "SEU_PROJETO",
-      storageBucket: "SEU_PROJETO.appspot.com",
-      messagingSenderId: "SEU_SENDER_ID",
-      appId: "SEU_APP_ID"
+      apiKey: "AIzaSyCUqV-VljXyrUdiP0pDAgFoESr2pmg_w6o",
+      authDomain: "enxoval-miguel.firebaseapp.com",
+      projectId: "enxoval-miguel",
+      storageBucket: "enxoval-miguel.firebasestorage.app",
+      messagingSenderId: "494342797255",
+      appId: "1:494342797255:web:49434295a260b8efb6cbe2",
+      measurementId: "G-QTFXCVPGTL"
     };
 
     const app = initializeApp(firebaseConfig);
@@ -172,12 +186,12 @@
     const PRIMARY_ADMINS = ["osandrolucas@enxovalmiguel.app", "sandielycamargo@enxovalmiguel.app"];
     const DOMAIN_SUFFIX = "@enxovalmiguel.app";
 
+    let authMode = "login";
     let currentUser = null;
     let currentRole = "viewer";
     let itemsData = [];
     let currentFilter = "all";
 
-    // Dados iniciais (incluindo exatamente a planilha enviada + enxoval mínimo para maio/2027)
     const INITIAL_SEED = [
       // Roupas (da planilha + metas recomendadas para outono/inverno)
       { id: "r_body_mc_rn", name: "Body manga curta RN", cat: "Roupas", phase: "Fase 1", have: 0, goal: 4, note: "Base por baixo do macacão" },
@@ -236,26 +250,64 @@
     }
 
     // =========================================================================
+    // ALTERNAR MODO LOGIN / CADASTRO (PRIMEIRO ACESSO)
+    // =========================================================================
+    window.setAuthMode = (mode) => {
+      authMode = mode;
+      const isLogin = mode === "login";
+      const loginBtn = document.getElementById("mode-login-btn");
+      const signupBtn = document.getElementById("mode-signup-btn");
+      const submitBtn = document.getElementById("auth-submit-btn");
+      const hint = document.getElementById("signup-hint");
+      const errEl = document.getElementById("auth-error");
+
+      errEl.classList.add("hidden");
+      loginBtn.className = isLogin
+        ? "py-2 rounded-md bg-white text-slate-900 shadow-sm transition"
+        : "py-2 rounded-md text-slate-500 hover:text-slate-800 transition";
+      signupBtn.className = !isLogin
+        ? "py-2 rounded-md bg-white text-slate-900 shadow-sm transition"
+        : "py-2 rounded-md text-slate-500 hover:text-slate-800 transition";
+
+      submitBtn.textContent = isLogin ? "Entrar" : "Criar Conta Admin";
+      hint.classList.toggle("hidden", isLogin);
+    };
+
+    // =========================================================================
     // AUTENTICAÇÃO
     // =========================================================================
-    document.getElementById("login-form").addEventListener("submit", async (e) => {
+    document.getElementById("auth-form").addEventListener("submit", async (e) => {
       e.preventDefault();
-      const btn = document.getElementById("login-btn");
-      const errEl = document.getElementById("login-error");
+      const btn = document.getElementById("auth-submit-btn");
+      const errEl = document.getElementById("auth-error");
       errEl.classList.add("hidden");
       btn.disabled = true;
-      btn.textContent = "Entrando...";
+      btn.textContent = authMode === "login" ? "Entrando..." : "Cadastrando...";
 
       try {
-        const email = normalizeEmail(document.getElementById("login-user").value);
-        const pass = document.getElementById("login-pass").value;
-        await signInWithEmailAndPassword(auth, email, pass);
+        const email = normalizeEmail(document.getElementById("auth-user").value);
+        const pass = document.getElementById("auth-pass").value;
+
+        if (authMode === "signup") {
+          if (!PRIMARY_ADMINS.includes(email)) {
+            throw new Error("NOT_ALLOWED");
+          }
+          await createUserWithEmailAndPassword(auth, email, pass);
+        } else {
+          await signInWithEmailAndPassword(auth, email, pass);
+        }
       } catch (err) {
-        errEl.textContent = "Usuário ou senha inválidos.";
+        if (err.message === "NOT_ALLOWED") {
+          errEl.textContent = "Apenas osandrolucas ou sandielycamargo podem se cadastrar por aqui. Familiares devem solicitar acesso ao casal.";
+        } else if (err.code === "auth/email-already-in-use") {
+          errEl.textContent = "Este usuário já foi cadastrado. Use a aba 'Entrar'.";
+        } else {
+          errEl.textContent = "Usuário ou senha inválidos.";
+        }
         errEl.classList.remove("hidden");
       } finally {
         btn.disabled = false;
-        btn.textContent = "Entrar";
+        btn.textContent = authMode === "login" ? "Entrar" : "Criar Conta Admin";
       }
     });
 
@@ -396,3 +448,147 @@
             "Fase 1": "bg-emerald-50 text-emerald-700 border-emerald-200",
             "Fase 2": "bg-amber-50 text-amber-700 border-amber-200",
             "Fase 3": "bg-slate-100 text-slate-600 border-slate-200"
+          };
+
+          return `
+            <div class="px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 last:border-0 ${done ? 'bg-emerald-50/20' : ''}">
+              <div class="space-y-1">
+                <div class="flex items-center gap-2 flex-wrap">
+                  <span class="font-medium text-sm ${done ? 'line-through text-slate-400' : 'text-slate-900'}">${item.name}</span>
+                  <span class="text-[11px] px-2 py-0.5 rounded-full border ${phaseColors[item.phase] || phaseColors['Fase 1']}">${item.phase}</span>
+                  ${done
+                    ? '<span class="text-[11px] font-semibold text-emerald-600">✓ Completo</span>'
+                    : `<span class="text-[11px] font-medium text-amber-600">Faltam ${missing}</span>`}
+                </div>
+                ${item.note ? `<p class="text-xs text-slate-500">${item.note}</p>` : ''}
+              </div>
+
+              <div class="flex items-center gap-3 self-end sm:self-center">
+                <div class="flex items-center bg-slate-100 rounded-lg p-0.5">
+                  ${canEdit ? `<button onclick="updateQty('${item.id}', -1)" class="w-7 h-7 flex items-center justify-center text-slate-600 hover:bg-white rounded-md font-bold">-</button>` : ''}
+                  <span class="px-3 text-sm font-semibold text-slate-900">${item.have} <span class="text-xs font-normal text-slate-500">/ ${item.goal}</span></span>
+                  ${canEdit ? `<button onclick="updateQty('${item.id}', 1)" class="w-7 h-7 flex items-center justify-center text-slate-600 hover:bg-white rounded-md font-bold">+</button>` : ''}
+                </div>
+                ${currentRole === "admin" ? `<button onclick="deleteItem('${item.id}')" title="Remover item" class="text-slate-300 hover:text-red-500 text-xs px-1">✕</button>` : ''}
+              </div>
+            </div>
+          `;
+        }).join("");
+
+        section.innerHTML = header + rows;
+        container.appendChild(section);
+      });
+    }
+
+    window.updateQty = async (id, delta) => {
+      const item = itemsData.find((i) => i.id === id);
+      if (!item) return;
+      const next = Math.max(0, item.have + delta);
+      await updateDoc(doc(db, "enxoval", id), { have: next });
+    };
+
+    window.deleteItem = async (id) => {
+      if (confirm("Remover este item da lista?")) {
+        await deleteDoc(doc(db, "enxoval", id));
+      }
+    };
+
+    window.toggleNewItemForm = () => {
+      document.getElementById("new-item-form").classList.toggle("hidden");
+    };
+
+    document.getElementById("new-item-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const name = document.getElementById("new-name").value.trim();
+      const cat = document.getElementById("new-cat").value;
+      const phase = document.getElementById("new-phase").value;
+      const goal = parseInt(document.getElementById("new-goal").value, 10);
+      const id = `custom_${Date.now()}`;
+
+      await setDoc(doc(db, "enxoval", id), { id, name, cat, phase, have: 0, goal, note: "" });
+      e.target.reset();
+      toggleNewItemForm();
+    });
+
+    // =========================================================================
+    // NAVEGAÇÃO E ÁREA DE ADMINISTRAÇÃO (CRIAR FAMILIARES SEM DESLOGAR)
+    // =========================================================================
+    window.switchTab = (tab) => {
+      const isEnxoval = tab === "enxoval";
+      document.getElementById("view-enxoval").classList.toggle("hidden", !isEnxoval);
+      document.getElementById("view-admin").classList.toggle("hidden", isEnxoval);
+      document.getElementById("tab-enxoval").classList.toggle("tab-active", isEnxoval);
+      document.getElementById("tab-admin").classList.toggle("tab-active", !isEnxoval);
+    };
+
+    document.getElementById("create-user-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const btn = document.getElementById("create-user-btn");
+      const feedback = document.getElementById("admin-feedback");
+      feedback.classList.add("hidden");
+      btn.disabled = true;
+      btn.textContent = "Criando...";
+
+      const rawUser = document.getElementById("fam-user").value.trim().toLowerCase();
+      const email = normalizeEmail(rawUser);
+      const pass = document.getElementById("fam-pass").value;
+      const role = document.getElementById("fam-role").value;
+
+      const secondaryApp = initializeApp(firebaseConfig, `Secondary_${Date.now()}`);
+      const secondaryAuth = getAuth(secondaryApp);
+
+      try {
+        const cred = await createUserWithEmailAndPassword(secondaryAuth, email, pass);
+        await setDoc(doc(db, "users", cred.user.uid), {
+          email,
+          username: displayUsername(email),
+          role,
+          createdAt: new Date().toISOString()
+        });
+        await signOut(secondaryAuth);
+
+        feedback.textContent = `Usuário "${displayUsername(email)}" criado com sucesso!`;
+        feedback.className = "text-xs mt-3 text-emerald-600 font-medium";
+        feedback.classList.remove("hidden");
+        e.target.reset();
+      } catch (err) {
+        feedback.textContent = `Erro ao criar usuário: ${err.message}`;
+        feedback.className = "text-xs mt-3 text-red-600 font-medium";
+        feedback.classList.remove("hidden");
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Criar Usuário";
+      }
+    });
+
+    function renderUsersList(users) {
+      const list = document.getElementById("users-list");
+      const roleNames = { admin: "Administrador", editor: "Editor (marca compras)", viewer: "Visitante (só vê)" };
+
+      list.innerHTML = users.map((u) => {
+        const isPrimary = PRIMARY_ADMINS.includes(u.email);
+        return `
+          <div class="py-3 flex items-center justify-between">
+            <div>
+              <p class="font-medium text-slate-900">${u.username}</p>
+              <p class="text-xs text-slate-500">${roleNames[u.role] || u.role}</p>
+            </div>
+            ${isPrimary
+              ? '<span class="text-xs bg-slate-100 text-slate-600 px-2.5 py-1 rounded-full">Principal</span>'
+              : `<select onchange="changeUserRole('${u.id}', this.value)" class="text-xs border border-slate-200 rounded-lg px-2 py-1">
+                  <option value="viewer" ${u.role === 'viewer' ? 'selected' : ''}>Visitante</option>
+                  <option value="editor" ${u.role === 'editor' ? 'selected' : ''}>Editor</option>
+                  <option value="admin" ${u.role === 'admin' ? 'selected' : ''}>Admin</option>
+                </select>`
+            }
+          </div>
+        `;
+      }).join("");
+    }
+
+    window.changeUserRole = async (uid, newRole) => {
+      await updateDoc(doc(db, "users", uid), { role: newRole });
+    };
+  </script>
+</body>
+</html>
