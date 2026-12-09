@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Enxoval Miguel • DPP 01/05/2027</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body { font-family: system-ui, -apple-system, sans-serif; background-color: #f8fafc; }
+    .tab-active { border-bottom: 2px solid #0f172a; color: #0f172a; font-weight: 600; }
+  </style>
+</head>
+<body class="text-slate-800 antialiased">
+
+  <!-- TELA DE LOGIN -->
+  <div id="login-screen" class="min-h-screen flex items-center justify-center p-4">
+    <div class="bg-white p-8 rounded-2xl shadow-sm border border-slate-200 w-full max-w-sm">
+      <div class="mb-6">
+        <span class="text-xs font-semibold uppercase tracking-wider text-emerald-600 bg-emerald-50 px-2.5 py-1 rounded-full">Acesso Restrito</span>
+        <h1 class="text-2xl font-bold text-slate-900 mt-3">Enxoval Miguel</h1>
+        <p class="text-sm text-slate-500 mt-1">DPP: 01/05/2027 • Planejamento compartilhado</p>
+      </div>
+      <form id="login-form" class="space-y-4">
+        <div>
+          <label class="block text-xs font-medium text-slate-700 mb-1">Usuário</label>
+          <input type="text" id="login-user" placeholder="osandrolucas" required
+            class="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-slate-900 text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-700 mb-1">Senha</label>
+          <input type="password" id="login-pass" placeholder="••••••••" required
+            class="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-slate-900 text-sm" />
+        </div>
+        <p id="login-error" class="text-xs text-red-600 hidden"></p>
+        <button type="submit" id="login-btn"
+          class="w-full bg-slate-900 hover:bg-slate-800 text-white font-medium py-2.5 rounded-lg text-sm transition">
+          Entrar
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- APLICAÇÃO PRINCIPAL -->
+  <div id="app-screen" class="hidden min-h-screen pb-16">
+    <!-- Header -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-20">
+      <div class="max-w-4xl mx-auto px-4 py-3 flex items-center justify-between">
+        <div>
+          <h1 class="font-bold text-slate-900 text-lg leading-tight">Enxoval Miguel</h1>
+          <p class="text-xs text-slate-500">Chegada prevista: 01/05/2027 (Outono/Inverno)</p>
+        </div>
+        <div class="flex items-center gap-3">
+          <span id="user-badge" class="text-xs bg-slate-100 text-slate-700 px-2.5 py-1 rounded-full font-medium"></span>
+          <button id="logout-btn" class="text-xs text-slate-500 hover:text-red-600 font-medium">Sair</button>
+        </div>
+      </div>
+
+      <!-- Navegação -->
+      <div class="max-w-4xl mx-auto px-4 flex gap-6 text-sm text-slate-500">
+        <button onclick="switchTab('enxoval')" id="tab-enxoval" class="py-2.5 tab-active">Lista do Miguel</button>
+        <button onclick="switchTab('admin')" id="tab-admin" class="py-2.5 hidden">Administração</button>
+      </div>
+    </header>
+
+    <!-- ABA 1: ENXOVAL -->
+    <main id="view-enxoval" class="max-w-4xl mx-auto px-4 pt-6 space-y-6">
+      <!-- Resumo Geral -->
+      <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+        <div class="flex justify-between items-end mb-2">
+          <div>
+            <p class="text-xs font-medium text-slate-500 uppercase tracking-wider">Progresso do Enxoval Miguel</p>
+            <p class="text-2xl font-bold text-slate-900 mt-0.5"><span id="total-have">0</span> <span class="text-sm font-normal text-slate-500">de <span id="total-goal">0</span> itens</span></p>
+          </div>
+          <span id="total-pct" class="text-lg font-bold text-emerald-600">0%</span>
+        </div>
+        <div class="w-full bg-slate-100 h-2.5 rounded-full overflow-hidden">
+          <div id="total-bar" class="bg-emerald-500 h-full transition-all duration-300" style="width: 0%"></div>
+        </div>
+      </div>
+
+      <!-- Filtros -->
+      <div class="flex flex-wrap gap-2 items-center justify-between">
+        <div class="flex flex-wrap gap-1.5" id="phase-filters">
+          <button onclick="setFilter('all')" data-filter="all" class="filter-btn bg-slate-900 text-white text-xs px-3 py-1.5 rounded-full font-medium">Todos</button>
+          <button onclick="setFilter('Fase 1')" data-filter="Fase 1" class="filter-btn bg-white border border-slate-200 text-slate-600 text-xs px-3 py-1.5 rounded-full font-medium">Fase 1: Agora (20-26s)</button>
+          <button onclick="setFilter('Fase 2')" data-filter="Fase 2" class="filter-btn bg-white border border-slate-200 text-slate-600 text-xs px-3 py-1.5 rounded-full font-medium">Fase 2: Reta Final (27-34s)</button>
+          <button onclick="setFilter('Fase 3')" data-filter="Fase 3" class="filter-btn bg-white border border-slate-200 text-slate-600 text-xs px-3 py-1.5 rounded-full font-medium">Fase 3: Pós-parto / G</button>
+          <button onclick="setFilter('pending')" data-filter="pending" class="filter-btn bg-white border border-slate-200 text-amber-700 text-xs px-3 py-1.5 rounded-full font-medium">Só o que falta</button>
+        </div>
+        <button id="add-item-toggle" onclick="toggleNewItemForm()" class="hidden text-xs bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-1.5 rounded-lg font-medium">
+          + Novo Item
+        </button>
+      </div>
+
+      <!-- Formulário Novo Item (Apenas Admin) -->
+      <form id="new-item-form" class="hidden bg-white p-4 rounded-xl border border-slate-200 grid grid-cols-1 sm:grid-cols-5 gap-3">
+        <input type="text" id="new-name" placeholder="Nome do item (ex: Meia RN)" required class="sm:col-span-2 px-3 py-2 border border-slate-300 rounded-lg text-sm" />
+        <select id="new-cat" class="px-3 py-2 border border-slate-300 rounded-lg text-sm">
+          <option value="Roupas">Roupas</option>
+          <option value="Fraldas e Higiene">Fraldas e Higiene</option>
+          <option value="Quarto e Passeio">Quarto e Passeio</option>
+          <option value="Amamentação e Maternidade">Amamentação</option>
+        </select>
+        <select id="new-phase" class="px-3 py-2 border border-slate-300 rounded-lg text-sm">
+          <option value="Fase 1">Fase 1 (20-26s)</option>
+          <option value="Fase 2">Fase 2 (27-34s)</option>
+          <option value="Fase 3">Fase 3 (Pós-parto)</option>
+        </select>
+        <div class="flex gap-2">
+          <input type="number" id="new-goal" placeholder="Meta" min="1" required class="w-20 px-3 py-2 border border-slate-300 rounded-lg text-sm" />
+          <button type="submit" class="flex-1 bg-slate-900 text-white rounded-lg text-sm font-medium">Salvar</button>
+        </div>
+      </form>
+
+      <!-- Lista de Itens -->
+      <div id="items-container" class="space-y-6"></div>
+    </main>
+
+    <!-- ABA 2: ADMINISTRAÇÃO -->
+    <section id="view-admin" class="hidden max-w-4xl mx-auto px-4 pt-6 space-y-6">
+      <!-- Criar Novo Usuário -->
+      <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
+        <h2 class="text-base font-bold text-slate-900">Cadastrar Novo Acesso (Familiar / Convidado)</h2>
+        <p class="text-xs text-slate-500 mt-1 mb-4">Crie um login simples para familiares acompanharem o enxoval do Miguel ou ajudarem nas compras.</p>
+
+        <form id="create-user-form" class="grid grid-cols-1 sm:grid-cols-4 gap-3">
+          <input type="text" id="fam-user" placeholder="Usuário (ex: vovoana)" required
+            class="px-3 py-2 border border-slate-300 rounded-lg text-sm" />
+          <input type="text" id="fam-pass" placeholder="Senha temporária (min 6)" minlength="6" required
+            class="px-3 py-2 border border-slate-300 rounded-lg text-sm" />
+          <select id="fam-role" class="px-3 py-2 border border-slate-300 rounded-lg text-sm">
+            <option value="viewer">Apenas Visualizar (Presentes)</option>
+            <option value="editor">Pode Marcar Comprados</option>
+            <option value="admin">Administrador Total</option>
+          </select>
+          <button type="submit" id="create-user-btn" class="bg-slate-900 hover:bg-slate-800 text-white font-medium py-2 px-4 rounded-lg text-sm">
+            Criar Usuário
+          </button>
+        </form>
+        <p id="admin-feedback" class="text-xs mt-3 hidden"></p>
+      </div>
+
+      <!-- Lista de Usuários -->
+      <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
+        <h2 class="text-base font-bold text-slate-900 mb-3">Usuários Cadastrados</h2>
+        <div id="users-list" class="divide-y divide-slate-100 text-sm"></div>
+      </div>
+    </section>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import { getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut, createUserWithEmailAndPassword } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+    import { getFirestore, collection, doc, setDoc, getDoc, updateDoc, deleteDoc, onSnapshot, writeBatch } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+    // =========================================================================
+    // 1. COLE AQUI AS CREDENCIAIS DO SEU PROJETO FIREBASE
+    // =========================================================================
+    const firebaseConfig = {
+      apiKey: "SUA_API_KEY",
+      authDomain: "SEU_PROJETO.firebaseapp.com",
+      projectId: "SEU_PROJETO",
+      storageBucket: "SEU_PROJETO.appspot.com",
+      messagingSenderId: "SEU_SENDER_ID",
+      appId: "SEU_APP_ID"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+
+    const PRIMARY_ADMINS = ["osandrolucas@enxovalmiguel.app", "sandielycamargo@enxovalmiguel.app"];
+    const DOMAIN_SUFFIX = "@enxovalmiguel.app";
+
+    let currentUser = null;
+    let currentRole = "viewer";
+    let itemsData = [];
+    let currentFilter = "all";
+
+    // Dados iniciais (incluindo exatamente a planilha enviada + enxoval mínimo para maio/2027)
+    const INITIAL_SEED = [
+      // Roupas (da planilha + metas recomendadas para outono/inverno)
+      { id: "r_body_mc_rn", name: "Body manga curta RN", cat: "Roupas", phase: "Fase 1", have: 0, goal: 4, note: "Base por baixo do macacão" },
+      { id: "r_body_mc_p",  name: "Body manga curta P",  cat: "Roupas", phase: "Fase 1", have: 6, goal: 6, note: "Meta atingida (planilha)" },
+      { id: "r_body_mc_m",  name: "Body manga curta M",  cat: "Roupas", phase: "Fase 2", have: 0, goal: 6, note: "Uso a partir de agosto" },
+      { id: "r_body_mc_g",  name: "Body manga curta G",  cat: "Roupas", phase: "Fase 3", have: 1, goal: 6, note: "Primavera/Verão (novembro+)" },
+
+      { id: "r_body_ml_rn", name: "Body manga longa RN", cat: "Roupas", phase: "Fase 1", have: 0, goal: 4, note: "Maio já esfria bem" },
+      { id: "r_body_ml_p",  name: "Body manga longa P",  cat: "Roupas", phase: "Fase 1", have: 4, goal: 6, note: "Faltam 2 unidades" },
+      { id: "r_body_ml_m",  name: "Body manga longa M",  cat: "Roupas", phase: "Fase 2", have: 3, goal: 6, note: "Auge do inverno (julho/agosto)" },
+      { id: "r_body_ml_g",  name: "Body manga longa G",  cat: "Roupas", phase: "Fase 3", have: 0, goal: 4, note: "Comprar mais perto da primavera" },
+
+      { id: "r_calca_rn",   name: "Calça / Mijão RN",    cat: "Roupas", phase: "Fase 1", have: 0, goal: 4, note: "Preferência sem pé ou vira-pé" },
+      { id: "r_calca_p",    name: "Calça / Mijão P",     cat: "Roupas", phase: "Fase 1", have: 2, goal: 6, note: "Faltam 4 unidades" },
+      { id: "r_calca_m",    name: "Calça / Mijão M",     cat: "Roupas", phase: "Fase 2", have: 1, goal: 6, note: "Faltam 5 unidades" },
+      { id: "r_calca_g",    name: "Calça / Mijão G",     cat: "Roupas", phase: "Fase 3", have: 0, goal: 6, note: "Comprar depois" },
+
+      { id: "r_macacao_rn", name: "Macacão RN",          cat: "Roupas", phase: "Fase 1", have: 0, goal: 4, note: "Suedine ou plush leve" },
+      { id: "r_macacao_p",  name: "Macacão P",           cat: "Roupas", phase: "Fase 1", have: 1, goal: 6, note: "Faltam 5 unidades" },
+      { id: "r_macacao_m",  name: "Macacão M",           cat: "Roupas", phase: "Fase 2", have: 0, goal: 6, note: "Priorizar tecidos quentinhos" },
+      { id: "r_macacao_g",  name: "Macacão G",           cat: "Roupas", phase: "Fase 3", have: 0, goal: 4, note: "Comprar depois" },
+
+      { id: "r_meias",      name: "Pares de meia RN/P",  cat: "Roupas", phase: "Fase 1", have: 0, goal: 6, note: "Essencial para maio" },
+      { id: "r_casaco",     name: "Casaquinho / Tricô P",cat: "Roupas", phase: "Fase 1", have: 0, goal: 2, note: "Para saídas no frio" },
+      { id: "r_manta",      name: "Manta / Cueiro",      cat: "Roupas", phase: "Fase 1", have: 0, goal: 4, note: "2 cueiros + 2 mantas quentes" },
+      { id: "r_fralda_p",   name: "Fraldinha de boca",   cat: "Roupas", phase: "Fase 1", have: 0, goal: 8, note: "Usa o tempo todo" },
+
+      // Fraldas e Higiene
+      { id: "f_rn",         name: "Fralda Descartável RN (unid.)", cat: "Fraldas e Higiene", phase: "Fase 1", have: 0, goal: 120, note: "~2 a 3 semanas de uso" },
+      { id: "f_p",          name: "Fralda Descartável P (unid.)",  cat: "Fraldas e Higiene", phase: "Fase 1", have: 0, goal: 360, note: "~1,5 mês de uso" },
+      { id: "f_m",          name: "Fralda Descartável M (unid.)",  cat: "Fraldas e Higiene", phase: "Fase 2", have: 0, goal: 600, note: "Tamanho mais usado" },
+      { id: "f_g",          name: "Fralda Descartável G (unid.)",  cat: "Fraldas e Higiene", phase: "Fase 3", have: 0, goal: 600, note: "Pode esperar promoções" },
+      { id: "h_banheira",   name: "Banheira com suporte",          cat: "Fraldas e Higiene", phase: "Fase 1", have: 0, goal: 1,   note: "Item estrutural" },
+      { id: "h_toalha",     name: "Toalha com capuz",              cat: "Fraldas e Higiene", phase: "Fase 2", have: 0, goal: 3,   note: "Forrada com fralda" },
+      { id: "h_farmacia",   name: "Kit Farmacinha e Higiene",      cat: "Fraldas e Higiene", phase: "Fase 2", have: 0, goal: 1,   note: "Algodão, pomada, sabonete, termômetro" },
+
+      // Quarto e Passeio
+      { id: "q_berco",      name: "Berço + Colchão",               cat: "Quarto e Passeio", phase: "Fase 1", have: 0, goal: 1, note: "Comprar cedo pelo prazo de entrega" },
+      { id: "q_lencol",     name: "Jogo de lençol de berço",       cat: "Quarto e Passeio", phase: "Fase 2", have: 0, goal: 3, note: "Com elástico + protetor impermeável" },
+      { id: "q_bebeconf",   name: "Bebê Conforto (com base)",      cat: "Quarto e Passeio", phase: "Fase 1", have: 0, goal: 1, note: "Obrigatório para sair da maternidade" },
+      { id: "q_carrinho",   name: "Carrinho de bebê",              cat: "Quarto e Passeio", phase: "Fase 1", have: 0, goal: 1, note: "Avaliar Travel System" },
+
+      // Amamentação e Maternidade
+      { id: "m_sutia",      name: "Sutiã de amamentação",          cat: "Amamentação e Maternidade", phase: "Fase 2", have: 0, goal: 3, note: "Comprar no 3º trimestre" },
+      { id: "m_almofada",   name: "Almofada de amamentação",       cat: "Amamentação e Maternidade", phase: "Fase 2", have: 0, goal: 1, note: "Ajuda muito na postura" },
+      { id: "m_bomba",      name: "Bomba tira-leite",              cat: "Amamentação e Maternidade", phase: "Fase 3", have: 0, goal: 1, note: "Avaliar necessidade após o parto" }
+    ];
+
+    function normalizeEmail(input) {
+      const clean = input.trim().toLowerCase();
+      return clean.includes("@") ? clean : `${clean}${DOMAIN_SUFFIX}`;
+    }
+
+    function displayUsername(email) {
+      return email ? email.replace(DOMAIN_SUFFIX, "") : "";
+    }
+
+    // =========================================================================
+    // AUTENTICAÇÃO
+    // =========================================================================
+    document.getElementById("login-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const btn = document.getElementById("login-btn");
+      const errEl = document.getElementById("login-error");
+      errEl.classList.add("hidden");
+      btn.disabled = true;
+      btn.textContent = "Entrando...";
+
+      try {
+        const email = normalizeEmail(document.getElementById("login-user").value);
+        const pass = document.getElementById("login-pass").value;
+        await signInWithEmailAndPassword(auth, email, pass);
+      } catch (err) {
+        errEl.textContent = "Usuário ou senha inválidos.";
+        errEl.classList.remove("hidden");
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Entrar";
+      }
+    });
+
+    document.getElementById("logout-btn").addEventListener("click", () => signOut(auth));
+
+    onAuthStateChanged(auth, async (user) => {
+      if (!user) {
+        currentUser = null;
+        document.getElementById("login-screen").classList.remove("hidden");
+        document.getElementById("app-screen").classList.add("hidden");
+        return;
+      }
+
+      currentUser = user;
+      const userRef = doc(db, "users", user.uid);
+      const userSnap = await getDoc(userRef);
+
+      if (PRIMARY_ADMINS.includes(user.email)) {
+        currentRole = "admin";
+        if (!userSnap.exists()) {
+          await setDoc(userRef, {
+            email: user.email,
+            username: displayUsername(user.email),
+            role: "admin",
+            createdAt: new Date().toISOString()
+          });
+        }
+      } else if (userSnap.exists()) {
+        currentRole = userSnap.data().role || "viewer";
+      } else {
+        await signOut(auth);
+        return;
+      }
+
+      setupUIForRole();
+      document.getElementById("login-screen").classList.add("hidden");
+      document.getElementById("app-screen").classList.remove("hidden");
+      startRealtimeListeners();
+    });
+
+    function setupUIForRole() {
+      const roleLabels = { admin: "Admin", editor: "Editor", viewer: "Visualização" };
+      document.getElementById("user-badge").textContent = `${displayUsername(currentUser.email)} • ${roleLabels[currentRole]}`;
+
+      if (currentRole === "admin") {
+        document.getElementById("tab-admin").classList.remove("hidden");
+        document.getElementById("add-item-toggle").classList.remove("hidden");
+      } else {
+        document.getElementById("tab-admin").classList.add("hidden");
+        document.getElementById("add-item-toggle").classList.add("hidden");
+      }
+    }
+
+    // =========================================================================
+    // SINCRONIZAÇÃO EM TEMPO REAL (FIRESTORE)
+    // =========================================================================
+    let initialized = false;
+    function startRealtimeListeners() {
+      if (initialized) return;
+      initialized = true;
+
+      onSnapshot(collection(db, "enxoval"), async (snapshot) => {
+        if (snapshot.empty && currentRole === "admin") {
+          const batch = writeBatch(db);
+          INITIAL_SEED.forEach((item) => {
+            batch.set(doc(db, "enxoval", item.id), item);
+          });
+          await batch.commit();
+          return;
+        }
+
+        itemsData = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
+        renderItems();
+      });
+
+      if (currentRole === "admin") {
+        onSnapshot(collection(db, "users"), (snapshot) => {
+          const users = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
+          renderUsersList(users);
+        });
+      }
+    }
+
+    // =========================================================================
+    // RENDERIZAÇÃO DO ENXOVAL E AÇÕES
+    // =========================================================================
+    window.setFilter = (filter) => {
+      currentFilter = filter;
+      document.querySelectorAll(".filter-btn").forEach((btn) => {
+        const active = btn.dataset.filter === filter;
+        btn.className = active
+          ? "filter-btn bg-slate-900 text-white text-xs px-3 py-1.5 rounded-full font-medium"
+          : "filter-btn bg-white border border-slate-200 text-slate-600 text-xs px-3 py-1.5 rounded-full font-medium";
+      });
+      renderItems();
+    };
+
+    function renderItems() {
+      const totalHave = itemsData.reduce((acc, i) => acc + Math.min(i.have, i.goal), 0);
+      const totalGoal = itemsData.reduce((acc, i) => acc + i.goal, 0);
+      const pct = totalGoal > 0 ? Math.round((totalHave / totalGoal) * 100) : 0;
+
+      document.getElementById("total-have").textContent = totalHave;
+      document.getElementById("total-goal").textContent = totalGoal;
+      document.getElementById("total-pct").textContent = `${pct}%`;
+      document.getElementById("total-bar").style.width = `${pct}%`;
+
+      const filtered = itemsData.filter((item) => {
+        if (currentFilter === "pending") return item.have < item.goal;
+        if (currentFilter !== "all") return item.phase === currentFilter;
+        return true;
+      });
+
+      const categories = ["Roupas", "Fraldas e Higiene", "Quarto e Passeio", "Amamentação e Maternidade"];
+      const container = document.getElementById("items-container");
+      container.innerHTML = "";
+
+      const canEdit = currentRole === "admin" || currentRole === "editor";
+
+      categories.forEach((cat) => {
+        const catItems = filtered.filter((i) => i.cat === cat).sort((a, b) => a.name.localeCompare(b.name));
+        if (catItems.length === 0) return;
+
+        const section = document.createElement("div");
+        section.className = "bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden";
+
+        const header = `
+          <div class="bg-slate-50 px-5 py-3 border-b border-slate-200 flex justify-between items-center">
+            <h3 class="font-bold text-sm text-slate-800">${cat}</h3>
+            <span class="text-xs text-slate-500">${catItems.length} itens</span>
+          </div>
+        `;
+
+        const rows = catItems.map((item) => {
+          const done = item.have >= item.goal;
+          const missing = Math.max(0, item.goal - item.have);
+          const phaseColors = {
+            "Fase 1": "bg-emerald-50 text-emerald-700 border-emerald-200",
+            "Fase 2": "bg-amber-50 text-amber-700 border-amber-200",
+            "Fase 3": "bg-slate-100 text-slate-600 border-slate-200"
