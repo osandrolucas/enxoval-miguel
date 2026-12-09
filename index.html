@@ -36,7 +36,7 @@
       <form id="auth-form" class="space-y-4">
         <div>
           <label class="block text-xs font-medium text-slate-700 mb-1">Usuário</label>
-          <input type="text" id="auth-user" placeholder="osandrolucas ou sandielycamargo" required
+          <input type="text" id="auth-user" placeholder="lucas ou sandy" required
             class="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-slate-900 text-sm" />
         </div>
         <div>
@@ -45,7 +45,7 @@
             class="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-slate-900 text-sm" />
         </div>
         <p id="signup-hint" class="text-[11px] text-slate-500 hidden">
-          Cadastro liberado exclusivamente para os administradores iniciais (<strong>osandrolucas</strong> e <strong>sandielycamargo</strong>).
+          Cadastro liberado exclusivamente para <strong>lucas</strong> e <strong>sandy</strong>.
         </p>
         <p id="auth-error" class="text-xs text-red-600 hidden"></p>
         <button type="submit" id="auth-submit-btn"
@@ -137,7 +137,7 @@
       <!-- Criar Novo Usuário -->
       <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
         <h2 class="text-base font-bold text-slate-900">Cadastrar Novo Acesso (Familiar / Convidado)</h2>
-        <p class="text-xs text-slate-500 mt-1 mb-4">Crie um login simples para familiares acompanharem o enxoval do Miguel ou ajudarem nas compras.</p>
+        <p class="text-xs text-slate-500 mt-1 mb-4">Crie um usuário para familiares acompanharem o enxoval do Miguel ou ajudarem nas compras.</p>
 
         <form id="create-user-form" class="grid grid-cols-1 sm:grid-cols-4 gap-3">
           <input type="text" id="fam-user" placeholder="Usuário (ex: vovoana)" required
@@ -147,7 +147,6 @@
           <select id="fam-role" class="px-3 py-2 border border-slate-300 rounded-lg text-sm">
             <option value="viewer">Apenas Visualizar (Presentes)</option>
             <option value="editor">Pode Marcar Comprados</option>
-            <option value="admin">Administrador Total</option>
           </select>
           <button type="submit" id="create-user-btn" class="bg-slate-900 hover:bg-slate-800 text-white font-medium py-2 px-4 rounded-lg text-sm">
             Criar Usuário
@@ -183,8 +182,9 @@
     const auth = getAuth(app);
     const db = getFirestore(app);
 
-    const PRIMARY_ADMINS = ["osandrolucas@enxovalmiguel.app", "sandielycamargo@enxovalmiguel.app"];
-    const DOMAIN_SUFFIX = "@enxovalmiguel.app";
+    // Somente lucas e sandy podem ser admin
+    const ADMIN_USERS = ["lucas", "sandy"];
+    const INTERNAL_DOMAIN = "@enxovalmiguel.app";
 
     let authMode = "login";
     let currentUser = null;
@@ -240,13 +240,16 @@
       { id: "m_bomba",      name: "Bomba tira-leite",              cat: "Amamentação e Maternidade", phase: "Fase 3", have: 0, goal: 1, note: "Avaliar necessidade após o parto" }
     ];
 
-    function normalizeEmail(input) {
-      const clean = input.trim().toLowerCase();
-      return clean.includes("@") ? clean : `${clean}${DOMAIN_SUFFIX}`;
+    function cleanUsername(input) {
+      return input.trim().toLowerCase().replace(/[^a-z0-9._-]/g, "");
     }
 
-    function displayUsername(email) {
-      return email ? email.replace(DOMAIN_SUFFIX, "") : "";
+    function toAuthId(username) {
+      return `${username}${INTERNAL_DOMAIN}`;
+    }
+
+    function fromAuthId(authId) {
+      return authId ? authId.replace(INTERNAL_DOMAIN, "") : "";
     }
 
     // =========================================================================
@@ -269,7 +272,7 @@
         ? "py-2 rounded-md bg-white text-slate-900 shadow-sm transition"
         : "py-2 rounded-md text-slate-500 hover:text-slate-800 transition";
 
-      submitBtn.textContent = isLogin ? "Entrar" : "Criar Conta Admin";
+      submitBtn.textContent = isLogin ? "Entrar" : "Cadastrar Admin";
       hint.classList.toggle("hidden", isLogin);
     };
 
@@ -285,29 +288,33 @@
       btn.textContent = authMode === "login" ? "Entrando..." : "Cadastrando...";
 
       try {
-        const email = normalizeEmail(document.getElementById("auth-user").value);
+        const username = cleanUsername(document.getElementById("auth-user").value);
         const pass = document.getElementById("auth-pass").value;
 
+        if (!username) {
+          throw new Error("INVALID_USER");
+        }
+
         if (authMode === "signup") {
-          if (!PRIMARY_ADMINS.includes(email)) {
-            throw new Error("NOT_ALLOWED");
+          if (!ADMIN_USERS.includes(username)) {
+            throw new Error("NOT_ADMIN");
           }
-          await createUserWithEmailAndPassword(auth, email, pass);
+          await createUserWithEmailAndPassword(auth, toAuthId(username), pass);
         } else {
-          await signInWithEmailAndPassword(auth, email, pass);
+          await signInWithEmailAndPassword(auth, toAuthId(username), pass);
         }
       } catch (err) {
-        if (err.message === "NOT_ALLOWED") {
-          errEl.textContent = "Apenas osandrolucas ou sandielycamargo podem se cadastrar por aqui. Familiares devem solicitar acesso ao casal.";
+        if (err.message === "NOT_ADMIN") {
+          errEl.textContent = "Apenas lucas ou sandy podem se cadastrar como admin.";
         } else if (err.code === "auth/email-already-in-use") {
-          errEl.textContent = "Este usuário já foi cadastrado. Use a aba 'Entrar'.";
+          errEl.textContent = "Esse usuário já foi cadastrado. Vá em 'Entrar'.";
         } else {
           errEl.textContent = "Usuário ou senha inválidos.";
         }
         errEl.classList.remove("hidden");
       } finally {
         btn.disabled = false;
-        btn.textContent = authMode === "login" ? "Entrar" : "Criar Conta Admin";
+        btn.textContent = authMode === "login" ? "Entrar" : "Cadastrar Admin";
       }
     });
 
@@ -322,35 +329,35 @@
       }
 
       currentUser = user;
+      const username = fromAuthId(user.email);
       const userRef = doc(db, "users", user.uid);
       const userSnap = await getDoc(userRef);
 
-      if (PRIMARY_ADMINS.includes(user.email)) {
+      if (ADMIN_USERS.includes(username)) {
         currentRole = "admin";
         if (!userSnap.exists()) {
           await setDoc(userRef, {
-            email: user.email,
-            username: displayUsername(user.email),
+            username,
             role: "admin",
             createdAt: new Date().toISOString()
           });
         }
       } else if (userSnap.exists()) {
-        currentRole = userSnap.data().role || "viewer";
+        currentRole = userSnap.data().role === "editor" ? "editor" : "viewer";
       } else {
         await signOut(auth);
         return;
       }
 
-      setupUIForRole();
+      setupUIForRole(username);
       document.getElementById("login-screen").classList.add("hidden");
       document.getElementById("app-screen").classList.remove("hidden");
       startRealtimeListeners();
     });
 
-    function setupUIForRole() {
+    function setupUIForRole(username) {
       const roleLabels = { admin: "Admin", editor: "Editor", viewer: "Visualização" };
-      document.getElementById("user-badge").textContent = `${displayUsername(currentUser.email)} • ${roleLabels[currentRole]}`;
+      document.getElementById("user-badge").textContent = `${username} • ${roleLabels[currentRole]}`;
 
       if (currentRole === "admin") {
         document.getElementById("tab-admin").classList.remove("hidden");
@@ -529,25 +536,32 @@
       btn.disabled = true;
       btn.textContent = "Criando...";
 
-      const rawUser = document.getElementById("fam-user").value.trim().toLowerCase();
-      const email = normalizeEmail(rawUser);
+      const username = cleanUsername(document.getElementById("fam-user").value);
       const pass = document.getElementById("fam-pass").value;
-      const role = document.getElementById("fam-role").value;
+      const role = document.getElementById("fam-role").value === "editor" ? "editor" : "viewer";
+
+      if (!username || ADMIN_USERS.includes(username)) {
+        feedback.textContent = "Nome de usuário inválido ou reservado.";
+        feedback.className = "text-xs mt-3 text-red-600 font-medium";
+        feedback.classList.remove("hidden");
+        btn.disabled = false;
+        btn.textContent = "Criar Usuário";
+        return;
+      }
 
       const secondaryApp = initializeApp(firebaseConfig, `Secondary_${Date.now()}`);
       const secondaryAuth = getAuth(secondaryApp);
 
       try {
-        const cred = await createUserWithEmailAndPassword(secondaryAuth, email, pass);
+        const cred = await createUserWithEmailAndPassword(secondaryAuth, toAuthId(username), pass);
         await setDoc(doc(db, "users", cred.user.uid), {
-          email,
-          username: displayUsername(email),
+          username,
           role,
           createdAt: new Date().toISOString()
         });
         await signOut(secondaryAuth);
 
-        feedback.textContent = `Usuário "${displayUsername(email)}" criado com sucesso!`;
+        feedback.textContent = `Usuário "${username}" criado com sucesso!`;
         feedback.className = "text-xs mt-3 text-emerald-600 font-medium";
         feedback.classList.remove("hidden");
         e.target.reset();
@@ -566,19 +580,18 @@
       const roleNames = { admin: "Administrador", editor: "Editor (marca compras)", viewer: "Visitante (só vê)" };
 
       list.innerHTML = users.map((u) => {
-        const isPrimary = PRIMARY_ADMINS.includes(u.email);
+        const isPrimaryAdmin = ADMIN_USERS.includes(u.username);
         return `
           <div class="py-3 flex items-center justify-between">
             <div>
               <p class="font-medium text-slate-900">${u.username}</p>
               <p class="text-xs text-slate-500">${roleNames[u.role] || u.role}</p>
             </div>
-            ${isPrimary
-              ? '<span class="text-xs bg-slate-100 text-slate-600 px-2.5 py-1 rounded-full">Principal</span>'
+            ${isPrimaryAdmin
+              ? '<span class="text-xs bg-slate-100 text-slate-600 px-2.5 py-1 rounded-full">Admin</span>'
               : `<select onchange="changeUserRole('${u.id}', this.value)" class="text-xs border border-slate-200 rounded-lg px-2 py-1">
                   <option value="viewer" ${u.role === 'viewer' ? 'selected' : ''}>Visitante</option>
                   <option value="editor" ${u.role === 'editor' ? 'selected' : ''}>Editor</option>
-                  <option value="admin" ${u.role === 'admin' ? 'selected' : ''}>Admin</option>
                 </select>`
             }
           </div>
@@ -587,7 +600,7 @@
     }
 
     window.changeUserRole = async (uid, newRole) => {
-      await updateDoc(doc(db, "users", uid), { role: newRole });
+      await updateDoc(doc(db, "users", uid), { role: newRole === "editor" ? "editor" : "viewer" });
     };
   </script>
 </body>
